@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 280" width="1000" height="280" role="img" aria-label="Chartroom — You decide what AI remembers">
+  <defs>
+    <clipPath id="card-clip">
+      <rect x="2" y="2" width="996" height="276" rx="22" ry="22"/>
+    </clipPath>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFDF9"/>
+      <stop offset="60%" stop-color="#FAF8F4"/>
+      <stop offset="100%" stop-color="#EAF5FF"/>
+    </linearGradient>
+    <linearGradient id="sea-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E6F4FF" stop-opacity="0"/>
+      <stop offset="32%" stop-color="#D9EEFF" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#B8DEFF" stop-opacity="0.96"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#85B8E6" stroke-width="0.7" opacity="0.34"/>
+      <path d="M14 16h4m-2-2v4" stroke="#6FA8DF" stroke-width="0.65" opacity="0.45"/>
+    </pattern>
+    <pattern id="land-hatch" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="#F8F3E8"/>
+      <path d="M0 0L6 6" stroke="#D9CEB8" stroke-width="0.75"/>
+    </pattern>
+    <g id="compass-rose">
+      <circle cx="0" cy="0" r="76" fill="none" stroke="#36628E" stroke-width="1" opacity="0.42"/>
+      <circle cx="0" cy="0" r="69" fill="none" stroke="#36628E" stroke-width="5.2" stroke-dasharray="1.1 6.14" opacity="0.48"/>
+      <circle cx="0" cy="0" r="57" fill="none" stroke="#36628E" stroke-width="0.85" stroke-dasharray="2.5 4" opacity="0.45"/>
+      <path d="M0 -94V94M-94 0H94M-56 -56L56 56M-56 56L56 -56" stroke="#36628E" stroke-width="0.85" opacity="0.35"/>
+      <path d="M0 -40 8.5 -8.5 40 0 8.5 8.5 0 40 -8.5 8.5 -40 0 -8.5 -8.5Z" fill="#28507A"/>
+      <path d="M0 -40 8.5 -8.5 0 0Z M40 0 8.5 8.5 0 0Z M0 40 -8.5 8.5 0 0Z M-40 0 -8.5 -8.5 0 0Z" fill="#4B84BA"/>
+      <circle cx="0" cy="0" r="5.5" fill="#FFFFFF" stroke="#28507A" stroke-width="2"/>
+    </g>
+    <g id="mini-compass">
+      <circle cx="16" cy="16" r="12.5" fill="none" stroke="#2B95F6" stroke-width="1.8"/>
+      <path d="M16 1 19 13 31 16 19 19 16 31 13 19 1 16 13 13Z" fill="#2B95F6"/>
+      <circle cx="16" cy="16" r="2.4" fill="#FFFFFF"/>
+    </g>
+  </defs>
+
+  <g clip-path="url(#card-clip)">
+    <rect x="2" y="2" width="996" height="276" fill="url(#bg-grad)"/>
+
+    <!-- Right nautical chart artwork -->
+    <rect x="590" y="0" width="410" height="280" fill="url(#sea-grad)"/>
+    <rect x="635" y="0" width="365" height="280" fill="url(#grid)"/>
+
+    <!-- Coastal bathymetry + hatched shoreline -->
+    <path d="M1010 120 Q938 108 922 148 T872 192 Q842 204 834 236 T785 286 L1010 286 Z"
+          fill="none" stroke="#7CC0FA" stroke-width="26" stroke-linejoin="round" opacity="0.22"/>
+    <path d="M1010 120 Q938 108 922 148 T872 192 Q842 204 834 236 T785 286 L1010 286 Z"
+          fill="url(#land-hatch)" stroke="#9CC2E4" stroke-width="1.2"/>
+
+    <!-- Compass rose -->
+    <g transform="translate(830 142)">
+      <use href="#compass-rose"/>
+      <text x="0" y="-83" text-anchor="middle" fill="#28507A" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="11" font-weight="700" letter-spacing="1">N</text>
+    </g>
+
+    <!-- Plotted sky-blue dashed navigation course -->
+    <path d="M675 256 L732 224 L768 170 L864 108 L918 40 L982 14"
+          fill="none" stroke="#1E82E6" stroke-width="2.3" stroke-dasharray="6 5" stroke-linecap="round"/>
+    <g fill="#FFFFFF" stroke="#1E82E6" stroke-width="2.2">
+      <circle cx="732" cy="224" r="4.5"/>
+      <circle cx="768" cy="170" r="4.5"/>
+      <circle cx="864" cy="108" r="5.5" fill="#1E82E6"/>
+      <circle cx="864" cy="108" r="13" fill="none" stroke-width="1.6" opacity="0.55"/>
+      <circle cx="918" cy="40" r="4.5"/>
+    </g>
+
+    <!-- Left typography block -->
+    <g transform="translate(52 40)">
+      <!-- Brand row -->
+      <use href="#mini-compass" x="0" y="0"/>
+      <text x="42" y="23" fill="#1C2430" font-family="system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="22" font-weight="700" letter-spacing="-0.4">Chartroom</text>
+
+      <!-- Category pill -->
+      <rect x="0" y="48" width="336" height="28" rx="14" fill="#EAF5FF" stroke="#CDE6FF" stroke-width="1"/>
+      <text x="168" y="66" text-anchor="middle" fill="#1267B5" font-family="system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="11.5" font-weight="600">Local-First · Zero Dependencies · MCP Native</text>
+
+      <!-- Headline -->
+      <text x="0" y="122" fill="#1C2430" font-family="system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="34" font-weight="750" letter-spacing="-0.9">You decide what AI remembers.</text>
+
+      <!-- Subtitle -->
+      <text x="0" y="158" fill="#526072" font-family="system-ui,-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="450">Transparent, portable, human-sovereign memory for any AI agent.</text>
+
+      <!-- Bottom feature strip -->
+      <text x="0" y="196" fill="#647082" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">SQLite + FTS5 · Verbatim Quotes · Approval Console · Sentinel</text>
+    </g>
+  </g>
+
+  <!-- Crisp outer border -->
+  <rect x="2" y="2" width="996" height="276" rx="22" ry="22" fill="none" stroke="#E5DED3" stroke-width="1.5"/>
+</svg>
