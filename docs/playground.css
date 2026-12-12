@@ -52,7 +52,7 @@ nav a:hover,footer a:hover {color:var(--link);text-decoration:underline;text-und
 .chart {position:absolute;right:0;top:0;height:100%;width:min(44%,460px);z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 30%)}
 .badge,.pill {display:inline-block;border-radius:999px;background:var(--ice);color:var(--link);padding:3px 10px;font-size:.82rem;font-weight:550;line-height:1.55}
 .badge {padding:4px 11px}
-h1 {margin:13px 0 6px}
+h1 {margin:0 0 8px}
 .intro p {font-size:1.03rem;color:#536379}
 .intro .row {margin-top:19px}
 main>section~section {margin-top:36px}
@@ -104,10 +104,11 @@ ins {color:#115997;background:#dcefff;text-decoration:none}
 .actions .danger {margin-left:auto}
 .outcome {color:var(--muted);font-size:.9rem}
 #vault .section-title {margin-bottom:7px}
-#records {margin-top:15px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
-#records article {padding:18px 19px}
+#records {margin-top:15px;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+#records article {padding:18px 19px;display:flex;flex-direction:column;height:100%}
 #records .claim,.entry .claim {font-size:1.03rem}
-#records .actions {gap:4px}
+#records .actions {gap:4px;margin-top:auto;padding-top:16px}
+#records article>small:last-child {margin-top:auto;padding-top:6px}
 #records .actions button {font-size:.86rem;padding:6px 9px}
 #records article.updated {border-color:#97ccff}
 .source-text {margin:13px 0;white-space:pre-wrap}
