@@ -114,7 +114,7 @@ A clean, distraction-free local web UI (protected by a separate Console token; M
 
 ## Interactive Browser Playground (GitHub Pages)
 
-Want to try Chartroom without installing anything? A zero-backend, pure-static interactive playground will live in `docs/` and deploy via **GitHub Pages** (`https://<org>.github.io/chartroom/`).
+Want to try Chartroom without installing anything? The [interactive playground](docs/index.html) runs entirely in the browser. Serve `docs/` from **GitHub Pages** or preview it locally with `python3 -m http.server 8000 --bind 127.0.0.1 --directory docs` and open `http://127.0.0.1:8000/`.
 
 Right in the browser, visitors and hackathon judges can trigger realistic **Memory Poisoning** scenarios (Hypothetical Leakage, Unauthorized Inference, Mind-Change Contradiction), inspect exact verbatim quotes, click **Approve / Reject**, and trace **Passive Recall Sentinel** decisions—while keeping the Python core 100% clean and dependency-free.
 
@@ -174,12 +174,12 @@ enabled_tools = ["remember", "recall", "digest", "get_sources"]
 ## Agent Stack 48 Sprint Checklist (Track 04: Human+AI Collaboration & Trust)
 
 - [x] Product positioning & open-source slimming architecture (`README.md`)
-- [ ] Original conversation import in the Console (speaker attribution, stable episode IDs, duplicate import handling)
-- [ ] Core engine migration (SQLite + FTS5, 5 universal `memory_type`s, verbatim quote verification, `new` / `reinforce` / `change`)
-- [ ] Provider-agnostic Passive Recall Sentinel (OpenAI-compatible endpoint + local FTS5 fallback + Recall Log)
-- [ ] 4-tool MCP server (`stdio` + Streamable HTTP)
-- [ ] Minimalist English Approval Console (Pending / Memories / Episodes / Pinned / Recall Log)
-- [ ] Pure-static GitHub Pages interactive playground (`docs/`)
+- [x] Original conversation import in the Console (speaker attribution, stable episode IDs, duplicate import handling)
+- [x] Core engine migration (SQLite + FTS5, 5 universal `memory_type`s, verbatim quote verification, `new` / `reinforce` / `change`)
+- [x] Provider-agnostic Passive Recall Sentinel (OpenAI-compatible endpoint + local FTS5 fallback + Recall Log)
+- [x] 4-tool MCP server (`stdio` + Streamable HTTP)
+- [x] Minimalist English Approval Console (Pending / Memories / Episodes / Pinned / Recall Log)
+- [x] Pure-static GitHub Pages interactive playground (`docs/`)
 - [ ] 50-second high-contrast rhythm demo video
 
 ---

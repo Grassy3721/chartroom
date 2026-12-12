@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Catch a false AI memory, check its source, and decide what your agent can recall in this interactive Chartroom playground.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <title>Chartroom · Interactive Playground</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%232b95f6' d='M24 0 28 20 48 24 28 28 24 48 20 28 0 24 20 20Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./playground.css">
+  <script defer src="./playground.js"></script>
+</head>
+<body>
+<svg class="defs" width="0" height="0" aria-hidden="true">
+  <symbol id="compass" viewBox="0 0 48 48">
+    <circle cx="24" cy="24" r="18.5" stroke="currentColor" stroke-width="1.5" fill="none"/>
+    <path d="M24 0 28 20 48 24 28 28 24 48 20 28 0 24 20 20Z" fill="currentColor"/>
+    <circle cx="24" cy="24" r="3" fill="#faf8f4"/>
+  </symbol>
+  <symbol id="reset-icon" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
+  <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm-9 5 9 5 9-5m-9 5v10M7.5 4.5l9 5"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 9 4v5q0 7-9 11-9-4-9-11V6Zm-4 10 3 3 5-6"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1q0-5 8-5t8 5v1"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 16q-1-.5-1-2V6q0-3 3-3h8q1.5 0 2 1"/></symbol>
+</svg>
+
+<header id="top"><div class="wrap split">
+  <a class="brand" href="#top"><svg aria-hidden="true"><use href="#compass"/></svg>Chartroom</a>
+  <nav aria-label="Playground">
+    <a href="#lab">Scenarios</a><a href="#vault">Vault</a><a href="#sentinel">Sentinel</a><a href="#setup">Setup</a>
+  </nav>
+  <button class="quiet" data-action="reset"><svg class="icon" aria-hidden="true"><use href="#reset-icon"/></svg>Reset Demo</button>
+</div></header>
+
+<main class="wrap">
+  <section class="hero" aria-labelledby="headline">
+    <svg class="chart" viewBox="0 0 470 250" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <defs>
+        <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+          <path d="M0 36V0H36" fill="none" stroke="#669ecf" stroke-width=".8" opacity=".5"/>
+          <path d="M16 18h4m-2-2v4" stroke="#669ecf" opacity=".55"/>
+        </pattern>
+        <pattern id="land" width="5" height="5" patternUnits="userSpaceOnUse">
+          <rect width="5" height="5" fill="#fffbf2"/><path d="M0 0L5 5" stroke="#e6d9c4" stroke-width=".7"/>
+        </pattern>
+        <path id="coast" d="M510 35Q432 31 433 78T398 123Q378 130 391 145T378 175Q367 183 353 178T324 199Q314 225 285 219T247 236Q244 252 213 257L480 310Z M140-30Q170 5 140 12T109 37Q104 47 88 48T65 60L-11 70V-30Z"/>
+      </defs>
+      <rect width="470" height="250" fill="url(#grid)"/>
+      <g stroke="#54aef9" fill="none" opacity=".15" stroke-linejoin="round">
+        <use href="#coast" stroke-width="94"/><use href="#coast" stroke-width="65"/>
+        <use href="#coast" stroke-width="40"/><use href="#coast" stroke-width="20"/>
+      </g>
+      <use href="#coast" fill="url(#land)" stroke="#699dc6"/>
+      <g transform="translate(256 123)" stroke="#39658e" stroke-width=".8" fill="none">
+        <circle r="80"/><circle r="74" stroke-width="5" stroke-dasharray="1 6.265"/>
+        <circle r="62" stroke-dasharray="2 4"/>
+        <path d="M0-94V94M-94 0H94M-65-65 65 65M-65 65 65-65"/>
+        <use href="#compass" x="-47" y="-47" width="94" height="94" color="#325a84"/>
+      </g>
+      <text x="256" y="21" font-size="12" text-anchor="middle" fill="#325a84">N</text>
+      <path d="M-5 207 112 212 168 151 230 173 351 76 391-8" stroke="#1587f3" stroke-width="2.5" stroke-dasharray="6 5" fill="none"/>
+      <g stroke="#1587f3" stroke-width="2" fill="white">
+        <circle cx="112" cy="212" r="4"/><circle cx="168" cy="151" r="5"/><circle cx="230" cy="173" r="5"/>
+        <circle cx="351" cy="76" r="6" fill="#1587f3"/><circle cx="351" cy="76" r="13" fill="none"/>
+      </g>
+    </svg>
+    <div class="intro">
+      <span class="badge">Track 04 · Human+AI Collaboration &amp; Trust · Zero Dependencies</span>
+      <h1>You decide what AI remembers.</h1>
+      <p>Transparent, portable, human-sovereign memory for any AI agent.</p>
+      <div class="row">
+        <a class="button primary" href="#lab">Try Scenarios Below <svg class="icon" aria-hidden="true"><use href="#arrow"/></svg></a>
+        <a class="button" href="#setup">Quick Start / MCP Setup</a>
+      </div>
+    </div>
+  </section>
+  <noscript>Enable JavaScript to run the local playground.</noscript>
+
+  <section id="lab" aria-labelledby="lab-title">
+    <div class="split section-title">
+      <h2 id="lab-title">Memory Poisoning Lab</h2>
+      <span class="local">In-browser demo · No data sent</span>
+    </div>
+    <div role="tablist" class="tabs scenarios" aria-label="Scenarios">
+      <button id="story-tab" role="tab" aria-controls="comparison" aria-selected="true"><span>1</span>Hypothetical Leakage</button>
+      <button id="milk-tab" role="tab" aria-controls="comparison" aria-selected="false"><span>2</span>Unauthorized Inference</button>
+      <button id="tea-tab" role="tab" aria-controls="comparison" aria-selected="false"><span>3</span>Mind-Change Contradiction</button>
+    </div>
+    <div id="comparison" role="tabpanel" aria-labelledby="story-tab"></div>
+  </section>
+
+  <section id="vault" aria-labelledby="vault-title">
+    <div class="section-title split">
+      <h2 id="vault-title">Sovereign Memory Vault</h2>
+      <div class="tabs" role="tablist" aria-label="Vault">
+        <button id="memories-tab" role="tab" aria-selected="true" aria-controls="records">Memories <span></span></button>
+        <button id="episodes-tab" role="tab" aria-selected="false" aria-controls="records">Episodes <span></span></button>
+      </div>
+    </div>
+    <p id="vault-note" role="status"></p>
+    <div id="records" role="tabpanel" aria-labelledby="memories-tab"></div>
+  </section>
+
+  <section id="sentinel" aria-labelledby="sentinel-title">
+    <div class="section-title split">
+      <h2 id="sentinel-title">Passive Recall Sentinel</h2>
+      <small>One memory at most · 12h cooldown</small>
+    </div>
+    <div class="sandbox pair">
+      <article>
+        <form id="turn">
+          <div class="split">
+            <h3>Test a turn</h3>
+            <div class="mode" role="radiogroup" aria-label="Sentinel mode">
+              <label><input type="radio" name="mode" value="live" checked><span>Live</span></label>
+              <label><input type="radio" name="mode" value="shadow"><span>Shadow</span></label>
+            </div>
+          </div>
+          <p id="mode-note"></p>
+          <div id="examples"></div>
+          <div class="send">
+            <input name="message" aria-label="Your test message" placeholder="Or type your own message" required maxlength="1000">
+            <button class="primary">Run check</button>
+          </div>
+        </form>
+      </article>
+      <article class="log">
+        <div class="split"><h3>Recall Log</h3><span id="log-count"></span></div>
+        <div id="decisions" aria-live="polite"></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="setup" aria-labelledby="setup-title">
+    <div class="section-title split"><h2 id="setup-title">Quick Start / MCP Setup</h2><small>Python 3.11+ · SQLite + FTS5</small></div>
+    <div class="pair">
+      <article>
+        <div class="split"><h3>Run Chartroom locally</h3><button data-copy="commands" class="quiet"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>Copy</button></div>
+        <p>From the repository directory, start the service and print your Console token.</p>
+        <pre id="commands"><code>python3 memoryctl.py start
+python3 memoryctl.py token</code></pre>
+        <p>Open <code>http://127.0.0.1:18765/</code> and sign in with that token.</p>
+      </article>
+      <article>
+        <div class="split"><h3>Connect via Streamable HTTP</h3><button data-copy="config" class="quiet"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>Copy</button></div>
+        <p>Set the client’s <code>CHARTROOM_MCP_TOKEN</code> environment variable to the output of <code>python3 memoryctl.py token mcp</code>.</p>
+        <pre id="config"><code>[mcp_servers.chartroom]
+url = "http://127.0.0.1:18765/mcp"
+bearer_token_env_var = "CHARTROOM_MCP_TOKEN"
+enabled_tools = ["remember", "recall", "digest", "get_sources"]</code></pre>
+      </article>
+    </div>
+  </section>
+</main>
+<footer class="wrap split"><span>Chartroom · Demo changes last until you reset or reload.</span><a href="#top">Back to top ↑</a></footer>
+<dialog id="edit" aria-labelledby="edit-title">
+  <form id="edit-form">
+    <h2 id="edit-title">Edit &amp; Approve</h2>
+    <label>Claim<textarea name="claim" rows="3" maxlength="1000" required></textarea></label>
+    <p>Verify your wording against the original quote.</p>
+    <blockquote></blockquote>
+    <div class="split"><button type="button" data-action="cancel">Cancel</button><button class="primary">Approve edited claim</button></div>
+  </form>
+</dialog>
+<dialog id="forget" aria-labelledby="forget-title">
+  <h2 id="forget-title">Forget this memory?</h2>
+  <blockquote></blockquote>
+  <p>This removes the memory from recall and clears its pin. The original episodes stay in the vault.</p>
+  <div class="split"><button data-action="cancel">Cancel</button><button class="danger" data-action="confirm-forget">Forget memory</button></div>
+</dialog>
+<div id="feedback" role="status" hidden></div>
+</body>
+</html>
