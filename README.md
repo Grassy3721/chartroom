@@ -197,18 +197,40 @@ Instead of flooding prompts with top-k RAG chunks—or expecting the agent to re
 
 > **Requirements:** Python 3.11+ (zero third-party runtime dependencies; optional OpenAI-compatible endpoint via `CHARTROOM_SENTINEL_API_KEY` for Sentinel chat/embeddings).
 
+### 1. Get Chartroom
+
+Download the [ZIP](https://github.com/Grassy3721/chartroom/archive/refs/heads/main.zip), extract it, and open a terminal in the folder containing `memoryctl.py`. You can also clone the repository with Git.
+
 ```bash
 git clone https://github.com/Grassy3721/chartroom.git
 cd chartroom
+```
 
-# Start the local memory service & Approval Console (127.0.0.1:18765)
+### 2. Start the local service
+
+Choose the commands for your system. Check that the first command reports Python 3.11 or later.
+
+**Windows (PowerShell)**
+
+```powershell
+python --version
+python memoryctl.py start
+python memoryctl.py token
+```
+
+**macOS / Linux**
+
+```bash
+python3 --version
 python3 memoryctl.py start
-
-# Print your Console sign-in token
 python3 memoryctl.py token
 ```
 
-Open **`http://127.0.0.1:18765`** in your browser, sign in with the Console token, and import a conversation under **Episodes**.
+### 3. Open the Approval Console
+
+Open [http://127.0.0.1:18765](http://127.0.0.1:18765) in your browser. Paste the Console token from the last command to sign in, then go to **Episodes** to import a conversation. Keep the token private.
+
+The examples below use `python3`. On Windows, use `python` instead, including the MCP client's `command` field.
 
 ### Useful CLI Commands
 
