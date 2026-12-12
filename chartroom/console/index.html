@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Chartroom · Approval Console</title>
+  <link rel="stylesheet" href="/console.css">
+  <script defer src="/console.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <symbol id="compass" viewBox="0 0 48 48">
+    <circle cx="24" cy="24" r="18.5" stroke="currentColor" stroke-width="1.5" fill="none"/>
+    <path d="M24 0 28 20 48 24 28 28 24 48 20 28 0 24 20 20Z" fill="currentColor"/>
+    <circle cx="24" cy="24" r="3" fill="#FAF8F4"/>
+  </symbol>
+</svg>
+<section id="gate">
+  <div class="signin">
+    <div class="chart">
+      <svg viewBox="0 0 400 530" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+            <path d="M0 40V0H40" fill="none" stroke="#7ca9d0" stroke-width=".7" opacity=".46"/>
+            <path d="M18 20h4m-2-2v4" stroke="#7ca9d0" stroke-width=".6" opacity=".5"/>
+          </pattern>
+          <path id="coast" d="M-60 132Q15 114 32 152T79 176Q104 168 116 188T92 221Q80 232 96 243T93 273L52 290Q45 297 57 319T3 338L-55 359Z"/>
+          <path id="cape" d="M460 197Q368 165 364 214T326 263Q305 266 299 300T275 338Q244 346 263 362T256 392Q233 419 206 403T172 435Q164 462 122 466T77 540L460 580Z"/>
+          <pattern id="land" width="5" height="5" patternUnits="userSpaceOnUse">
+            <rect width="5" height="5" fill="#fffaf1"/><path d="M0 0L5 5" stroke="#e6d9c4" stroke-width=".6"/>
+          </pattern>
+          <g id="shores"><use href="#coast"/><use href="#cape"/></g>
+        </defs>
+        <rect width="400" height="530" fill="url(#grid)"/>
+        <g fill="none" stroke="#60b6ff" stroke-linejoin="round" opacity=".17">
+          <use href="#shores" stroke-width="104"/><use href="#shores" stroke-width="74"/>
+          <use href="#shores" stroke-width="48"/><use href="#shores" stroke-width="24"/>
+        </g>
+        <use href="#shores" stroke="#699dc6" fill="url(#land)"/>
+        <g transform="translate(206 254)" fill="none" stroke="#325a84" stroke-width=".8">
+          <circle r="103"/><circle r="97" stroke-width="5" stroke-dasharray="1 7.465"/>
+          <circle r="84" stroke-dasharray="2 4"/>
+          <path d="M0 -128V128M-128 0H128M-82-82 82 82M-82 82 82-82"/>
+          <use href="#compass" width="124" height="124" x="-62" y="-62" color="#325a84"/>
+        </g>
+        <text x="206" y="116" text-anchor="middle" fill="#24496b" font-size="14">N</text>
+        <path d="M-10 461 104 392 137 299 272 210 326 100 423 56" stroke="#1587f3" stroke-width="2.5" stroke-dasharray="6 5" fill="none"/>
+        <g stroke="#1587f3" stroke-width="2" fill="#FAF8F4">
+          <circle cx="104" cy="392" r="5"/><circle cx="137" cy="299" r="5"/>
+          <circle cx="272" cy="210" r="6" fill="#1587f3"/><circle cx="272" cy="210" r="14" fill="none"/>
+          <circle cx="326" cy="100" r="5"/>
+        </g>
+      </svg>
+      <div class="brand"><svg><use href="#compass"/></svg>Chartroom</div>
+    </div>
+    <form id="login">
+      <small>Approval Console</small>
+      <h1>Sign in</h1>
+      <p>Enter your local Console token to review and manage your agent’s memory.</p>
+      <label>Console token<input id="token" type="password" autocomplete="off" required placeholder="Paste your token"></label>
+      <button class="primary">Open Console <span>→</span></button>
+      <div id="login-error" role="alert"></div>
+      <aside>Get your token in a terminal</aside>
+      <code>python3 memoryctl.py token</code>
+    </form>
+  </div>
+</section>
+<div id="app" hidden>
+  <header><div class="bar">
+    <div class="brand"><svg><use href="#compass"/></svg>Chartroom</div>
+    <nav aria-label="Console views"></nav>
+    <button id="logout">Sign Out</button>
+  </div></header>
+  <main id="view"></main>
+</div>
+<dialog id="modal"></dialog>
+<div id="notice" role="status" hidden></div>
+</body>
+</html>

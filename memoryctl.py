@@ -14,6 +14,7 @@ from pathlib import Path
 
 from chartroom.engine import Engine
 from chartroom.mcp import stdio
+from chartroom.sentinel import Sentinel
 from chartroom.server import HOST, PORT, Server, service_proof, token
 
 
@@ -66,12 +67,16 @@ def start(directory, port):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("start", "serve", "stop", "status", "token", "import", "mcp-stdio"):
+    for name in ("start", "serve", "stop", "status", "token", "import", "mcp-stdio", "sentinel"):
         sub = commands.add_parser(name)
         sub.add_argument("--data-dir", type=Path, default=os.getenv(
             "CHARTROOM_DATA_DIR", Path(__file__).resolve().parent / "data"))
         if name in ("start", "stop", "status", "serve"):
             sub.add_argument("--port", type=int, default=PORT)
+        elif name == "sentinel":
+            sub.add_argument("message", help="Incoming user message")
+            sub.add_argument("--recent-turns", type=json.loads, default=[], help="JSON array")
+            sub.add_argument("--mode", choices=("live", "shadow"))
         elif name == "token":
             sub.add_argument("plane", choices=("console", "mcp"), nargs="?", default="console")
         elif name == "import":
@@ -114,6 +119,8 @@ def main():
         with Engine(directory / "chartroom.sqlite3") as engine:
             if command == "mcp-stdio":
                 stdio(engine)
+            elif command == "sentinel":
+                print(json.dumps(Sentinel(engine).check(args.message, args.recent_turns, args.mode)))
             else:
                 raw = sys.stdin.buffer.read() if args.file == "-" else Path(args.file).read_bytes()
                 print(json.dumps(engine.import_transcript(raw.decode("utf-8-sig"), args.session_id)))

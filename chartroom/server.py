@@ -9,9 +9,11 @@ import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 from . import mcp
 from .engine import Engine
+from .sentinel import Sentinel
 
 HOST = "127.0.0.1"
 PORT = 18765
@@ -52,6 +54,29 @@ class Server(ThreadingHTTPServer):
         super().__init__((HOST, port), Handler)
 
 
+ASSETS = {
+    "/": ("index.html", "text/html"),
+    "/console.css": ("console.css", "text/css"),
+    "/console.js": ("console.js", "text/javascript"),
+}
+
+
+def filters(query):
+    args = {}
+    for key, values in parse_qs(query, max_num_fields=20).items():
+        if len(values) != 1:
+            raise ValueError("Duplicate query parameter")
+        value = values[0]
+        if key in ("memory_id", "revision_id", "offset", "limit"):
+            value = int(value)
+        if key == "pinned":
+            if value not in ("true", "false", "1", "0"):
+                raise ValueError("Invalid pinned filter")
+            value = value in ("true", "1")
+        args[key] = value
+    return args
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -76,6 +101,13 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _valid_origin(self):
+        port = self.server.server_port
+        hosts = {f"{HOST}:{port}", f"localhost:{port}"}
+        origins = {"http://" + host for host in hosts}
+        return (self.headers.get("Host") in hosts
+                and all(origin in origins for origin in self.headers.get_all("Origin", [])))
+
     def _authorize(self):
         if self.path == "/mcp":
             plane = "mcp"
@@ -84,12 +116,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send(404)
             return False
-        port = self.server.server_port
-        hosts = {f"{HOST}:{port}", f"localhost:{port}"}
-        origins = {"http://" + host for host in hosts}
-        if self.headers.get("Host") not in hosts or any(
-            origin not in origins for origin in self.headers.get_all("Origin", [])
-        ):
+        if not self._valid_origin():
             self._send(403)
             return False
         auth = self.headers.get_all("Authorization", [])
@@ -113,17 +140,43 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
+        path, _, query = self.path.partition("?")
+        if path in ASSETS:
+            if not self._valid_origin():
+                return self._send(403)
+            filename, mime = ASSETS[path]
+            body = (Path(__file__).with_name("console") / filename).read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", mime + "; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Security-Policy", "default-src 'self'; base-uri 'none'; "
+                             "object-src 'none'; frame-ancestors 'none'; form-action 'none'")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if not self._authorize():
             return
-        if self.path == "/mcp":
-            return self._send(405)  # Stateless transport, no server-initiated SSE.
-        if self.path == "/api/status":
+        if path == "/mcp":
+            return self._send(405)
+        if path == "/api/status":
             return self._send(200, {"service": "chartroom", "status": "running"})
         with Engine(self.server.path, initialize=False) as engine:
-            routes = {"/api/pending": engine.pending, "/api/audit": engine.audit}
-            if self.path not in routes:
+            sentinel = Sentinel(engine)
+            routes = {"/api/pending": engine.pending, "/api/audit": engine.audit,
+                      "/api/memories": engine.memories, "/api/episodes": engine.episodes,
+                      "/api/history": engine.history, "/api/get_sources": engine.review_sources,
+                      "/api/recall-log": sentinel.log, "/api/sentinel/config": sentinel.config}
+            if path not in routes:
                 return self._send(404)
-            self._send(200, routes[self.path]())
+            try:
+                self._send(200, mcp.invoke(routes[path], filters(query)))
+            except ValueError as exc:
+                self._send(400, {"error": str(exc)})
+            except sqlite3.Error:
+                self._send(500, {"error": "Storage error"})
 
     def do_DELETE(self):
         if self._authorize():
@@ -155,14 +208,20 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(202)
                 code = result.get("error", {}).get("code")
                 return self._send(400 if code in (-32700, -32600) else 200, result)
+            sentinel = Sentinel(engine)
             routes = {
+                "/api/sentinel/check": sentinel.check,
+                "/api/sentinel/config": sentinel.configure,
+                "/api/memories/change": engine.change,
+                "/api/memories/edit": engine.edit,
+                "/api/recall_state": engine.set_recall,
                 "/api/import": engine.import_transcript,
                 "/api/review": engine.review,
                 "/api/pin": engine.pin,
                 "/api/forget": engine.forget,
                 "/api/history": engine.history,
                 "/api/recall": engine.recall,
-                "/api/get_sources": engine.get_sources,
+                "/api/get_sources": engine.review_sources,
             }
             try:
                 args = mcp.decode(raw)

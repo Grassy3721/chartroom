@@ -263,6 +263,79 @@ class EngineTests(unittest.TestCase):
                 client.digest(done=second["cursor"])
                 self.assertEqual(client.digest(silence_seconds=0)["episodes"][0]["session_id"], "two")
 
+    def test_upgrade_existing_memory_preserves_type_pin_and_id(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "older.sqlite3"
+            connection = sqlite3.connect(path)
+            try:
+                connection.executescript("""
+                    CREATE TABLE memories(memory_id INTEGER PRIMARY KEY, memory_type TEXT,
+                                          status TEXT, pinned INTEGER DEFAULT 0);
+                    CREATE TABLE memory_revisions(revision_id INTEGER PRIMARY KEY, memory_id INTEGER,
+                                          content TEXT, status TEXT, valid_from TEXT, valid_to TEXT);
+                    INSERT INTO memories VALUES(5,'hypothetical','confirmed',1);
+                    INSERT INTO memory_revisions VALUES(9,5,'A moon base','confirmed','2025-01-01',NULL);
+                """)
+            finally:
+                connection.close()
+            with Engine(path) as client:
+                item = client.recall(layer="pinned")["results"][0]
+                self.assertEqual(item["revision_id"], 9)
+                self.assertEqual(item["memory_type"], "hypothetical")
+                self.assertTrue(client.memories()["results"][0]["recall_enabled"])
+                client.set_recall(5, False)
+                with self.assertRaises(sqlite3.IntegrityError), client.db:
+                    client.db.execute("UPDATE memories SET pinned=1")
+            with Engine(path) as reopened:
+                self.assertFalse(reopened.recall()["results"])
+                self.assertEqual(reopened.memories(state="recall_off")["total"], 1)
+
+    def test_pause_clears_pin_and_preserves_evidence(self):
+        mid = self.approve(self.nominate())["memory_id"]
+        self.engine.pin(mid)
+        self.engine.set_recall(mid, False)
+        self.assertTrue(self.engine.audit()[0]["details"]["pin_cleared"])
+        for layer in ("auto", "pinned", "memory"):
+            self.assertFalse(self.engine.recall("blue", layer, as_of=self.time)["results"])
+        for value in ("false", 1, None):
+            with self.assertRaises(ValueError):
+                self.engine.set_recall(mid, value)
+        with self.assertRaises(ValueError):
+            self.engine.pin(mid)
+        for sql in ("UPDATE memories SET pinned=1", "UPDATE memories SET recall_enabled=2"):
+            with self.assertRaises(sqlite3.IntegrityError), self.engine.db:
+                self.engine.db.execute(sql)
+        self.assertEqual(self.engine.review_sources(mid)["sources"][0]["text"], self.body)
+        self.engine.set_recall(mid, True)
+        self.assertFalse(self.engine.recall()["results"][0]["pinned"])
+        self.engine.pin(mid)
+        self.assertEqual(len(self.engine.recall(layer="pinned")["results"]), 1)
+        self.engine.forget(mid)
+        with self.assertRaises(ValueError):
+            self.engine.set_recall(mid, True)
+
+    def test_temporal_type_snapshot_and_correction(self):
+        item = self.approve(self.nominate(kind="hypothetical"))
+        mid = item["memory_id"]
+        first = self.time
+        self.time = instant("2025-02-01")
+        new = self.engine.edit(mid, "Build a harbor", memory_type="decision")
+        self.assertNotEqual(new["revision_id"], item["revision_id"])
+        old, current = self.engine.history(mid)
+        self.assertEqual(old["valid_to"], current["valid_from"])
+        self.assertEqual(old["memory_type"], "hypothetical")
+        self.assertIn("warning", self.engine.recall(memory_type="hypothetical", as_of=first))
+        self.assertIn("warning", self.engine.get_sources(mid, old["revision_id"]))
+        self.assertNotIn("warning", self.engine.recall())
+        self.assertFalse(self.engine.recall(memory_type="decision", as_of=first)["results"])
+        self.engine.edit(mid, memory_type="event", mode="correction")
+        self.assertEqual(self.engine.recall("harbor")["results"][0]["memory_type"], "event")
+        self.assertEqual(len(self.engine.history(mid)), 2)
+        with self.assertRaises(ValueError):
+            self.engine.edit(mid, "Another", revision_id=old["revision_id"], mode="correction")
+        with self.assertRaises(ValueError):
+            self.engine.edit(mid, "Test", memory_type="unknown")
+
     def test_concurrent_duplicate_nominations(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "test.sqlite3"

@@ -59,6 +59,22 @@ class Engine:
         if initialize:
             self.db.execute("PRAGMA journal_mode=WAL")
             self.db.executescript(Path(__file__).with_name("schema.sql").read_text("utf-8"))
+            self._migrate()
+
+    def _migrate(self):
+        """Upgrade existing databases without rebuilding tables or renumbering revisions."""
+        with self._transaction():
+            if "recall_enabled" not in {r["name"] for r in self.db.execute("PRAGMA table_info(memories)")}:
+                self.db.execute("""ALTER TABLE memories ADD COLUMN recall_enabled INTEGER NOT NULL
+                    DEFAULT 1 CHECK(recall_enabled IN (0,1) AND (pinned=0 OR recall_enabled=1))""")
+            columns = self.db.execute("PRAGMA table_info(memory_revisions)")
+            if "memory_type" not in {r["name"] for r in columns}:
+                # Prior versions kept one type for the entire lifetime of the memory.
+                self.db.execute("""ALTER TABLE memory_revisions ADD COLUMN memory_type TEXT
+                    NOT NULL DEFAULT 'fact' CHECK(memory_type IN
+                    ('fact','preference','event','decision','hypothetical'))""")
+                self.db.execute("""UPDATE memory_revisions SET memory_type=(
+                    SELECT memory_type FROM memories m WHERE m.memory_id=memory_revisions.memory_id)""")
 
     def __enter__(self):
         return self
@@ -150,8 +166,8 @@ class Engine:
             if resolve in ("reinforce", "change"):
                 positive(memory_id, "memory_id")
                 base = self._one("""
-                    SELECT revision_id FROM memory_revisions JOIN memories USING(memory_id)
-                    WHERE memory_id=? AND memory_type=? AND valid_to IS NULL
+                    SELECT revision_id FROM memory_revisions r
+                    WHERE memory_id=? AND r.memory_type=? AND valid_to IS NULL
                 """, memory_id, memory_type)["revision_id"]
             else:
                 if memory_id is not None:
@@ -186,7 +202,7 @@ class Engine:
             """)
             for item in items:
                 item["sources"] = self._rows("""
-                    SELECT episode_id,quote,speaker,timestamp,session_id FROM sources
+                    SELECT episode_id,quote,speaker,timestamp,session_id,text FROM sources
                     JOIN episodes USING(episode_id) WHERE proposal_id=?
                 """, item["proposal_id"])
             return items
@@ -225,18 +241,10 @@ class Engine:
                 if content is not None:
                     raise ValueError("Evidence approval cannot edit an existing claim")
                 revision = base
+                self.db.execute("INSERT OR REPLACE INTO evidence_activity VALUES (?,?)",
+                                (revision, self.clock()))
             else:
-                at = self.clock()
-                if base is not None:
-                    self.db.execute("""
-                        UPDATE memory_revisions SET status='superseded',valid_to=? WHERE revision_id=?
-                    """, (at, base))
-                else:
-                    self.db.execute("UPDATE memories SET status='confirmed' WHERE memory_id=?", (mid,))
-                revision = self.db.execute("""
-                    INSERT INTO memory_revisions(memory_id,content,status,valid_from)
-                    VALUES (?,?,'confirmed',?)
-                """, (mid, content or item["content"], at)).lastrowid
+                revision = self._revise(mid, base, content or item["content"])
             self.db.execute("""
                 UPDATE proposals SET status='confirmed',approved_revision_id=? WHERE proposal_id=?
             """, (revision, proposal_id))
@@ -247,12 +255,93 @@ class Engine:
             self._audit(action, **details, revision_id=revision)
             return {"status": "confirmed", "revision_id": revision, **details}
 
+    def _revise(self, mid, base, content):
+        at = self.clock()
+        if base is not None:
+            self.db.execute("""
+                UPDATE memory_revisions SET status='superseded',valid_to=? WHERE revision_id=?
+            """, (at, base))
+        else:
+            self.db.execute("UPDATE memories SET status='confirmed' WHERE memory_id=?", (mid,))
+        return self.db.execute("""
+            INSERT INTO memory_revisions(memory_id,memory_type,content,status,valid_from)
+            SELECT memory_id,memory_type,?,'confirmed',? FROM memories WHERE memory_id=?
+        """, (content, at, mid)).lastrowid
+
+    def change(self, memory_id, content, revision_id=None, sources=None):
+        return self.edit(memory_id, content, revision_id=revision_id, sources=sources)
+
+    def edit(self, memory_id, content=None, memory_type=None, mode="revision",
+             revision_id=None, sources=None):
+        """Only a correction retains the old validity window and attached evidence."""
+        positive(memory_id, "memory_id")
+        if mode not in ("revision", "correction"):
+            raise ValueError("Choose revision or correction")
+        if memory_type is not None and memory_type not in TYPES:
+            raise ValueError("Unknown memory type")
+        if content is not None:
+            claim(content)
+        with self._transaction():
+            current = self._one("""SELECT revision_id,content,memory_type FROM memory_revisions
+                                WHERE memory_id=? AND status='confirmed'""", memory_id)
+            base = current["revision_id"]
+            if revision_id is not None and positive(revision_id, "revision_id") != base:
+                raise ValueError("This memory changed. Refresh before editing.")
+            content = current["content"] if content is None else content
+            memory_type = memory_type or current["memory_type"]
+            if content == current["content"] and memory_type == current["memory_type"]:
+                raise ValueError("Change the claim or memory type")
+            if mode == "correction" and sources is not None:
+                raise ValueError("Use a new revision to attach different evidence")
+            pairs = self._verify(sources) if sources is not None else []
+            self.db.execute("UPDATE memories SET memory_type=? WHERE memory_id=?", (memory_type, memory_id))
+            if mode == "correction":
+                revision = base
+                self.db.execute("UPDATE memory_revisions SET content=?,memory_type=? WHERE revision_id=?",
+                                (content, memory_type, revision))
+                self.db.execute("INSERT OR REPLACE INTO evidence_activity VALUES (?,?)",
+                                (revision, self.clock()))
+            else:
+                revision = self._revise(memory_id, base, content)
+            if pairs:
+                proposal = self.db.execute("""
+                    INSERT INTO proposals(action,memory_id,base_revision_id,content,status,
+                                          created_at,approved_revision_id)
+                    VALUES ('change',?,?,?,'confirmed',?,?)
+                """, (memory_id, base, content, self.clock(), revision)).lastrowid
+                self.db.executemany("INSERT INTO sources VALUES (?,?,?)",
+                                    [(proposal, *pair) for pair in pairs])
+            if mode == "revision" or current["memory_type"] != memory_type:
+                self._close_pending(memory_id, "Target revision or memory type changed")
+            self._audit("change" if mode == "revision" else "correction",
+                        memory_id=memory_id, revision_id=revision, base_revision_id=base,
+                        before=current["content"], after=content,
+                        before_type=current["memory_type"], after_type=memory_type)
+            return {"memory_id": memory_id, "revision_id": revision, "status": "confirmed"}
+
+    def set_recall(self, memory_id, enabled: bool):
+        positive(memory_id, "memory_id")
+        if type(enabled) is not bool:
+            raise ValueError("enabled must be boolean")
+        with self._transaction():
+            row = self._one("""SELECT pinned,recall_enabled FROM memories
+                              WHERE memory_id=? AND status='confirmed'""", memory_id)
+            pinned = enabled and bool(row["pinned"])
+            self.db.execute("UPDATE memories SET pinned=?,recall_enabled=? WHERE memory_id=?",
+                            (pinned, enabled, memory_id))
+            self._audit("recall_state", memory_id=memory_id, before=bool(row["recall_enabled"]),
+                        enabled=enabled, pin_cleared=bool(row["pinned"]) and not pinned)
+            return {"memory_id": memory_id, "recall_enabled": enabled, "pinned": pinned}
+
     def pin(self, memory_id, pinned=True):
         positive(memory_id, "memory_id")
         if type(pinned) is not bool:
             raise ValueError("pinned must be boolean")
         with self._transaction():
-            self._one("SELECT 1 FROM memories WHERE memory_id=? AND status='confirmed'", memory_id)
+            row = self._one("SELECT recall_enabled FROM memories WHERE memory_id=? AND status='confirmed'",
+                            memory_id)
+            if pinned and not row["recall_enabled"]:
+                raise ValueError("Enable recall before pinning this memory")
             self.db.execute("UPDATE memories SET pinned=? WHERE memory_id=?", (pinned, memory_id))
             self._audit("pin", memory_id=memory_id, pinned=pinned)
             return {"memory_id": memory_id, "pinned": pinned}
@@ -274,6 +363,12 @@ class Engine:
         return self._rows("SELECT * FROM memory_revisions WHERE memory_id=? ORDER BY revision_id", memory_id)
 
     def get_sources(self, memory_id=None, revision_id=None):
+        return self._sources(memory_id, revision_id, reviewer=False)
+
+    def review_sources(self, memory_id=None, revision_id=None):
+        return self._sources(memory_id, revision_id, reviewer=True)
+
+    def _sources(self, memory_id, revision_id, *, reviewer):
         if memory_id is None and revision_id is None:
             raise ValueError("Provide a memory_id or revision_id")
         if memory_id is not None:
@@ -282,11 +377,12 @@ class Engine:
             positive(revision_id, "revision_id")
         with self._transaction(write=False):
             row = self._one("""
-                SELECT memory_id,revision_id,memory_type FROM memories m
+                SELECT memory_id,revision_id,r.memory_type FROM memories m
                 JOIN memory_revisions r USING(memory_id)
-                WHERE m.status='confirmed' AND (? IS NULL OR memory_id=?)
-                AND ((? IS NULL AND r.valid_to IS NULL) OR revision_id=?)
-            """, memory_id, memory_id, revision_id, revision_id)
+                WHERE (m.status='confirmed' OR (? AND m.status='forgotten'))
+                AND (? IS NULL OR memory_id=?)
+                AND ((? IS NULL AND r.status IN ('confirmed','forgotten')) OR revision_id=?)
+            """, reviewer, memory_id, memory_id, revision_id, revision_id)
             row["sources"] = self._rows("""
                 SELECT DISTINCT episode_id,quote,speaker,session_id,timestamp,text FROM sources
                 JOIN proposals USING(proposal_id) JOIN episodes USING(episode_id)
@@ -324,10 +420,10 @@ class Engine:
                 conditions.append("timestamp<=?")
                 params.append(point)
         else:
-            sql = """SELECT r.*,m.memory_type,m.pinned FROM memory_revisions r
+            sql = """SELECT r.*,m.pinned FROM memory_revisions r
                      JOIN memories m USING(memory_id)"""
             date, key, index = "valid_from", "revision_id", "memory_fts"
-            conditions.append("m.status='confirmed'")
+            conditions.append("m.status='confirmed' AND m.recall_enabled=1")
             if point:
                 conditions.append("valid_from<=? AND (valid_to IS NULL OR valid_to>?)")
                 params.extend([point, point])
@@ -336,7 +432,7 @@ class Engine:
             if layer == "pinned":
                 conditions.append("m.pinned=1")
             if memory_type:
-                conditions.append("m.memory_type=?")
+                conditions.append("r.memory_type=?")
                 params.append(memory_type)
         if start:
             conditions.append(f"{date}>=?")
@@ -403,3 +499,89 @@ class Engine:
                 WHERE seq>? AND seq<=? ORDER BY seq
             """, consumed, offered)
             return framed(status="ready", episodes=episodes, cursor=episodes[-1]["episode_id"])
+
+    def memories(self, query="", memory_type=None, status=None, pinned=None,
+                 limit=40, offset=0, state=None, since=None, until=None):
+        if memory_type is not None and memory_type not in TYPES:
+            raise ValueError("Unknown memory type")
+        if state is not None and status is not None:
+            raise ValueError("Specify either state or status")
+        state = state if state is not None else status if status is not None else "retained"
+        if state not in ("confirmed", "retained", "active", "pinned", "recall_off", "paused",
+                         "forgotten", "rejected", "pending", "all"):
+            raise ValueError("Unknown memory state")
+        start = instant(since) if since is not None else None
+        end = instant(until, end_of_day=True) if until is not None else None
+        if start and end and start > end:
+            raise ValueError("From must precede To")
+        if pinned is not None and type(pinned) is not bool:
+            raise ValueError("Invalid pinned filter")
+        if not isinstance(query, str):
+            raise ValueError("Invalid query")
+        # Rejected and pending nominations have no approved revision.
+        sql = """
+            SELECT m.*,r.revision_id,r.valid_from,r.valid_to,p.created_at,
+                   coalesce(r.content,p.content) AS content,
+                   (SELECT count(*) FROM memory_revisions h
+                    WHERE h.memory_id=m.memory_id) AS revision_count,
+                   (SELECT count(*) FROM sources s JOIN proposals v USING(proposal_id)
+                    WHERE v.approved_revision_id=r.revision_id) AS source_count
+            FROM memories m LEFT JOIN memory_revisions r
+              ON r.memory_id=m.memory_id AND r.status IN ('confirmed','forgotten')
+            LEFT JOIN proposals p ON p.memory_id=m.memory_id AND p.action='new'
+            WHERE instr(lower(coalesce(r.content,p.content)),lower(?))>0
+        """
+        params = [query]
+        if state in ("active", "pinned", "paused", "recall_off", "retained"):
+            status = "confirmed"
+            if state != "retained":
+                sql += " AND m.recall_enabled=?"
+                params.append(state in ("active", "pinned"))
+            if state == "pinned":
+                sql += " AND m.pinned=1"
+        else:
+            status = None if state == "all" else state
+        if start:
+            sql += " AND coalesce(r.valid_from,p.created_at)>=?"
+            params.append(start)
+        if end:
+            sql += " AND coalesce(r.valid_from,p.created_at)<=?"
+            params.append(end)
+        for field, value in (("status", status),
+                             ("memory_type", memory_type), ("pinned", pinned)):
+            if value is not None:
+                sql += f" AND m.{field}=?"
+                params.append(value)
+        with self._transaction(write=False):
+            data = self._page(sql, params, "coalesce(r.valid_from,p.created_at) DESC,m.memory_id DESC",
+                              limit, offset)
+            data["counts"] = dict(self.db.execute("SELECT status,count(*) FROM memories GROUP BY status"))
+            for row in data["results"]:
+                row["pinned"] = bool(row["pinned"])
+                row["recall_enabled"] = bool(row["recall_enabled"])
+            return data
+
+    def episodes(self, query="", session_id=None, limit=40, offset=0):
+        if not isinstance(query, str):
+            raise ValueError("Invalid query")
+        sql = "SELECT episode_id,session_id,speaker,timestamp,episodes.text FROM episodes WHERE 1"
+        params = []
+        if query.strip():
+            terms = words(query)
+            if not 1 <= len(terms) <= 64:
+                raise ValueError("Enter between 1 and 64 search terms")
+            sql += " AND seq IN (SELECT rowid FROM episode_fts WHERE episode_fts MATCH ?)"
+            params.append(" AND ".join(f'"{term}"' for term in terms))
+        if session_id is not None:
+            sql += " AND session_id=?"
+            params.append(required(session_id, "session_id"))
+        with self._transaction(write=False):
+            return self._page(sql, params, "timestamp DESC,seq DESC", limit, offset)
+
+    def _page(self, sql, params, order, limit, offset):
+        positive(limit, "limit", 100)
+        if type(offset) is not int or not 0 <= offset < 2**63:
+            raise ValueError("Invalid offset")
+        total = self.db.execute(f"SELECT count(*) FROM ({sql})", params).fetchone()[0]
+        items = self._rows(sql + f" ORDER BY {order} LIMIT ? OFFSET ?", *params, limit, offset)
+        return {"results": items, "total": total, "offset": offset, "limit": limit}

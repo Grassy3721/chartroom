@@ -16,11 +16,15 @@ CREATE TABLE IF NOT EXISTS memories (
     memory_type TEXT NOT NULL CHECK (memory_type IN
         ('fact', 'preference', 'event', 'decision', 'hypothetical')),
     status TEXT NOT NULL CHECK (status IN ('pending','confirmed','rejected','forgotten')),
-    pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0,1) AND (pinned=0 OR status='confirmed'))
+    pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0,1) AND (pinned=0 OR status='confirmed')),
+    recall_enabled INTEGER NOT NULL DEFAULT 1
+        CHECK (recall_enabled IN (0,1) AND (pinned=0 OR recall_enabled=1))
 );
 CREATE TABLE IF NOT EXISTS memory_revisions (
     revision_id INTEGER PRIMARY KEY,
     memory_id INTEGER NOT NULL REFERENCES memories,
+    memory_type TEXT NOT NULL CHECK (memory_type IN
+        ('fact', 'preference', 'event', 'decision', 'hypothetical')),
     content TEXT NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('confirmed','superseded','forgotten')),
     valid_from TEXT NOT NULL,
@@ -81,3 +85,35 @@ CREATE TRIGGER IF NOT EXISTS index_episode AFTER INSERT ON episodes
 BEGIN INSERT INTO episode_fts(rowid,text) VALUES (NEW.seq,NEW.text); END;
 CREATE TRIGGER IF NOT EXISTS index_revision AFTER INSERT ON memory_revisions
 BEGIN INSERT INTO memory_fts(rowid,content) VALUES (NEW.revision_id,NEW.content); END;
+
+CREATE TRIGGER IF NOT EXISTS reindex_correction AFTER UPDATE OF content ON memory_revisions
+WHEN OLD.content <> NEW.content
+BEGIN
+    INSERT INTO memory_fts(memory_fts,rowid,content) VALUES ('delete',OLD.revision_id,OLD.content);
+    INSERT INTO memory_fts(rowid,content) VALUES (NEW.revision_id,NEW.content);
+END;
+
+CREATE TABLE IF NOT EXISTS sentinel_config (
+    id INTEGER PRIMARY KEY CHECK(id=1),
+    settings TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS passive_recall_log (
+    entry_id INTEGER PRIMARY KEY,
+    timestamp TEXT NOT NULL,
+    mode TEXT NOT NULL CHECK(mode IN ('live','shadow')),
+    query_text TEXT NOT NULL,
+    listen_output TEXT NOT NULL,
+    candidates_json TEXT NOT NULL,
+    decision TEXT NOT NULL CHECK(decision IN
+        ('injected','shadow_match','withheld','cooldown_blocked','skipped')),
+    selected_memory_id INTEGER REFERENCES memories,
+    score REAL CHECK(score BETWEEN 0 AND 1),
+    reason TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS live_injections ON passive_recall_log(selected_memory_id, timestamp)
+    WHERE decision='injected' AND mode='live';
+-- Reinforcements and quick corrections refresh recency without replacing the revision.
+CREATE TABLE IF NOT EXISTS evidence_activity (
+    revision_id INTEGER PRIMARY KEY REFERENCES memory_revisions,
+    updated_at TEXT NOT NULL
+);
