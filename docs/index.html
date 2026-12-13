@@ -133,17 +133,30 @@
 
   <section id="setup" aria-labelledby="setup-title">
     <div class="section-title split"><h2 id="setup-title">Quick Start / MCP Setup</h2><small>Python 3.11+ · SQLite + FTS5</small></div>
+    <p class="section-title"><a href="https://github.com/Grassy3721/chartroom/archive/refs/heads/main.zip">Download and extract the ZIP</a> or <a href="https://github.com/Grassy3721/chartroom#quick-start">clone with Git</a>. Open a terminal in the folder containing <code>memoryctl.py</code>. Run the commands for your system and check that the first line reports Python 3.11 or later.</p>
     <div class="pair">
       <article>
-        <div class="split"><h3>Run Chartroom locally</h3><button data-copy="commands" class="quiet"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>Copy</button></div>
-        <p>From the repository directory, start the service and print your Console token.</p>
-        <pre id="commands"><code>python3 memoryctl.py start
-python3 memoryctl.py token</code></pre>
-        <p>Open <code>http://127.0.0.1:18765/</code> and sign in with that token.</p>
+        <div class="split"><h3>Windows (PowerShell)</h3><button data-copy="commands-windows" aria-label="Copy Windows commands" class="quiet"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>Copy</button></div>
+        <pre id="commands-windows"><code>python --version
+python memoryctl.py start
+python memoryctl.py token</code></pre>
       </article>
       <article>
-        <div class="split"><h3>Connect via Streamable HTTP</h3><button data-copy="config" class="quiet"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>Copy</button></div>
-        <p>Set the client’s <code>CHARTROOM_MCP_TOKEN</code> environment variable to the output of <code>python3 memoryctl.py token mcp</code>.</p>
+        <div class="split"><h3>macOS / Linux</h3><button data-copy="commands-unix" aria-label="Copy macOS and Linux commands" class="quiet"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>Copy</button></div>
+        <pre id="commands-unix"><code>python3 --version
+python3 memoryctl.py start
+python3 memoryctl.py token</code></pre>
+      </article>
+      <article>
+        <h3>Open the Approval Console</h3>
+        <p>Open <a href="http://127.0.0.1:18765/" target="_blank" rel="noopener noreferrer">http://127.0.0.1:18765/</a> and sign in with the Console token from the last command. Keep this token private.</p>
+        <p>Go to <strong>Episodes</strong> to import a conversation.</p>
+      </article>
+      <article>
+        <div class="split"><h3>Connect via Streamable HTTP</h3><button data-copy="config" aria-label="Copy MCP configuration" class="quiet"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg>Copy</button></div>
+        <p>Set the client’s <code>CHARTROOM_MCP_TOKEN</code> to the output of the command for your system.</p>
+        <p>Windows (PowerShell) · <code>python memoryctl.py token mcp</code><br>
+        macOS / Linux · <code>python3 memoryctl.py token mcp</code></p>
         <pre id="config"><code>[mcp_servers.chartroom]
 url = "http://127.0.0.1:18765/mcp"
 bearer_token_env_var = "CHARTROOM_MCP_TOKEN"
